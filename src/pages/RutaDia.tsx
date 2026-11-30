@@ -7,6 +7,7 @@ import { useRutaDia, TAM_PAGINA_OPCIONES } from '../features/rutadia/useRutaDia'
 import Kpi from '../features/rutadia/components/Kpi'
 import Paginador from '../features/rutadia/components/Paginador'
 import MenuTemas from '../features/rutadia/components/MenuTemas'
+import MenuEntidades from '../features/rutadia/components/MenuEntidades'
 import { Chip, EmptyState, ErrorBox, Skeleton } from '../components/ui'
 import OportunidadCard from '../components/OportunidadCard'
 import ContratoDetallePanel from '../components/ContratoDetallePanel'
@@ -31,6 +32,9 @@ export default function RutaDia() {
     tema,
     setTema,
     menuTemas,
+    entidad,
+    setEntidad,
+    menuEntidades,
     cierre,
     setCierre,
     convocatoria,
@@ -156,11 +160,19 @@ export default function RutaDia() {
         {loading ? (
           <Skeleton className="hidden h-64 lg:block" />
         ) : (
-          <MenuTemas
-            menu={menuTemas}
-            seleccion={tema}
-            onSelect={(seleccion) => { setTema(seleccion); resetPaginas() }}
-          />
+          // Fijos en pantallas anchas: se reparten el alto y cada uno se desplaza por dentro.
+          <div className="flex min-w-0 flex-col gap-3 lg:sticky lg:top-16 lg:max-h-[calc(100vh-5rem)]">
+            <MenuTemas
+              menu={menuTemas}
+              seleccion={tema}
+              onSelect={(seleccion) => { setTema(seleccion); resetPaginas() }}
+            />
+            <MenuEntidades
+              menu={menuEntidades}
+              seleccion={entidad}
+              onSelect={(seleccion) => { setEntidad(seleccion); resetPaginas() }}
+            />
+          </div>
         )}
 
         <div className="min-w-0 space-y-6">
@@ -272,6 +284,8 @@ export default function RutaDia() {
                 title="Sin postulables con esos filtros"
                 hint={convocatoria !== 'todas'
                   ? 'Ningún proceso en curso es una reconvocatoria con esos filtros. Usa «Ver todas» para quitar el de convocatoria.'
+                  : entidad
+                    ? 'Ningún proceso en curso de esa entidad con esos filtros. Elige «Todas» en Entidades para verlas todas.'
                   : tema.linea
                     ? 'Ningún proceso en curso de ese tema con esos filtros. Elige «Todos» en Temas para verlos todos.'
                     : 'Los filtros navegan; no borran el resto.'}

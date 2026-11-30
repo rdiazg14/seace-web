@@ -1,38 +1,11 @@
 import { useState } from 'react'
 import { etiquetaLinea, etiquetaSubtema, SIN_TEMA, type MenuTemas as Menu, type SeleccionTema } from '../temas'
+import FilaMenu from './FilaMenu'
 
 const numero = (n: number) => n.toLocaleString('es-PE')
 
-function Fila({
-  activo,
-  nivel,
-  label,
-  n,
-  onClick,
-}: {
-  activo: boolean
-  nivel: 'linea' | 'subtema'
-  label: string
-  n: number
-  onClick: () => void
-}) {
-  const base = 'flex w-full items-baseline justify-between gap-2 rounded-md px-2 text-left transition-colors'
-  const tamano = nivel === 'linea' ? 'py-1.5 text-[13px]' : 'py-1 text-xs'
-  const tono = activo
-    ? 'bg-teal-500/15 font-medium text-teal-700 dark:text-teal-300'
-    : nivel === 'linea'
-      ? 'text-[var(--text-primary)] hover:bg-slate-500/10'
-      : 'text-[var(--text-secondary)] hover:bg-slate-500/10 hover:text-[var(--text-primary)]'
-  return (
-    <button type="button" onClick={onClick} aria-pressed={activo} className={`${base} ${tamano} ${tono}`}>
-      <span className="min-w-0 break-words">{label}</span>
-      <span className="shrink-0 text-[11px] tabular-nums opacity-70">{numero(n)}</span>
-    </button>
-  )
-}
-
 /**
- * Menú de temas: se arma con los procesos en curso. Columna fija en pantallas
+ * Menú de temas: se arma con los procesos en curso. Siempre abierto en pantallas
  * anchas; en el teléfono se pliega y el botón dice qué tema está elegido.
  */
 export default function MenuTemas({
@@ -69,7 +42,7 @@ export default function MenuTemas({
   return (
     <nav
       aria-label="Temas en curso"
-      className="rounded-xl border border-[var(--border)] bg-[var(--bg-card)] lg:sticky lg:top-16 lg:max-h-[calc(100vh-5rem)] lg:overflow-y-auto"
+      className="rounded-xl border border-[var(--border)] bg-[var(--bg-card)] lg:max-h-[calc(50vh-2.5rem)] lg:shrink-0 lg:overflow-y-auto"
     >
       <button
         type="button"
@@ -90,7 +63,7 @@ export default function MenuTemas({
         <p className="hidden px-2 pb-1 text-[11px] text-[var(--text-secondary)] lg:block">
           Temas en curso
         </p>
-        <Fila
+        <FilaMenu
           activo={!seleccion.linea}
           nivel="linea"
           label="Todos"
@@ -103,7 +76,7 @@ export default function MenuTemas({
         <ul className="grid gap-x-3 gap-y-1 sm:grid-cols-2 lg:grid-cols-1">
           {menu.lineas.map(linea => (
             <li key={linea.id} className="min-w-0">
-              <Fila
+              <FilaMenu
                 activo={seleccion.linea === linea.id && !seleccion.subtema}
                 nivel="linea"
                 label={linea.label}
@@ -114,7 +87,7 @@ export default function MenuTemas({
                 <ul className="ml-2 border-l border-[var(--border)] pl-1" aria-label={`Subtemas de ${linea.label}`}>
                   {linea.subtemas.map(subtema => (
                     <li key={subtema.id}>
-                      <Fila
+                      <FilaMenu
                         activo={seleccion.linea === linea.id && seleccion.subtema === subtema.id}
                         nivel="subtema"
                         label={subtema.label}

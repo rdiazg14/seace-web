@@ -208,6 +208,71 @@ describe('Diario: menú de temas', () => {
   })
 })
 
+describe('Diario: menú de entidades', () => {
+  const contrato = (id: number, descripcion: string, entidad: string) => ({
+    id,
+    nro_contratacion: 'N° ' + id,
+    descripcion_contrato: '',
+    objeto: 'Bien',
+    descripcion,
+    entidad,
+    estado: 'Vigente',
+    fecha_publica: '2026-09-25T10:00:00-05:00',
+    fecha_ini_cotizacion: '2026-09-20T08:00:00-05:00',
+    fecha_fin_cotizacion: '2099-01-01T00:00:00-05:00',
+    tipo_cotizacion: null,
+    cotizar: null,
+    categoria_it: 'Hardware',
+    relevancia_ia: null,
+    pdf_hash: 'h' + id,
+  })
+
+  it('un clic muestra solo los procesos de esa entidad; otro la quita', async () => {
+    m.universo.mockResolvedValue([
+      contrato(1, 'Compra de laptops', 'MINISTERIO DE TRABAJO'),
+      contrato(2, 'Compra de impresoras', 'MINISTERIO DE TRABAJO'),
+      contrato(3, 'Compra de monitores', 'BANCO DE LA NACION'),
+    ])
+    renderUI(<RutaDia />)
+
+    const menu = await screen.findByRole('navigation', { name: 'Entidades en curso' })
+    const boton = (name: RegExp) => within(menu).getByRole('button', { name })
+    expect(boton(/^Todas\s*3$/)).toHaveAttribute('aria-pressed', 'true')
+    // Con pocas entidades no hay buscador ni recorte.
+    expect(within(menu).queryByRole('searchbox')).not.toBeInTheDocument()
+
+    await userEvent.click(boton(/^MINISTERIO DE TRABAJO\s*2$/))
+    expect(screen.getByText(/Compra de laptops/)).toBeInTheDocument()
+    expect(screen.queryByText(/Compra de monitores/)).not.toBeInTheDocument()
+    expect(boton(/^MINISTERIO DE TRABAJO\s*2$/)).toHaveAttribute('aria-pressed', 'true')
+
+    await userEvent.click(boton(/^MINISTERIO DE TRABAJO\s*2$/))
+    expect(screen.getByText(/Compra de monitores/)).toBeInTheDocument()
+  })
+
+  it('con muchas entidades recorta, despliega y busca; la elegida nunca se esconde', async () => {
+    m.universo.mockResolvedValue(Array.from({ length: 12 }, (_, i) =>
+      contrato(i + 1, `Compra ${i + 1}`, `ENTIDAD ${String(i + 1).padStart(2, '0')}`)))
+    renderUI(<RutaDia />)
+
+    const menu = await screen.findByRole('navigation', { name: 'Entidades en curso' })
+    const filas = () => within(menu).queryAllByRole('button', { name: /^ENTIDAD/ })
+    expect(filas()).toHaveLength(10)
+
+    await userEvent.type(within(menu).getByRole('searchbox', { name: 'Buscar entidad' }), '12')
+    expect(filas()).toHaveLength(1)
+    await userEvent.click(filas()[0])
+    await userEvent.clear(within(menu).getByRole('searchbox'))
+    expect(filas()).toHaveLength(11)
+    expect(within(menu).getByRole('button', { name: /^ENTIDAD 12\s*1$/ })).toHaveAttribute('aria-pressed', 'true')
+
+    await userEvent.click(within(menu).getByRole('button', { name: 'Ver todas (12)' }))
+    expect(filas()).toHaveLength(12)
+    await userEvent.type(within(menu).getByRole('searchbox'), 'xyz')
+    expect(within(menu).getByText('Ninguna entidad en curso con ese nombre.')).toBeInTheDocument()
+  })
+})
+
 describe('Diario: cabecera durante el arranque', () => {
   it('mientras llega el estado del pipeline no afirma "sin dato"; lo dice solo si de verdad no hay fila', async () => {
     let resolver!: (v: null) => void

@@ -440,6 +440,57 @@ describe('contrato preservado', () => {
   })
 })
 
+describe('menú de entidades', () => {
+  const con = (id: number, entidad: string, categoria_it: string) => ({ ...postulable(id), entidad, categoria_it })
+  const ids = (r: { current: ReturnType<typeof useRutaDia> }) =>
+    r.current.postulablesVisibles.map(o => o.contrato.id).sort((a, b) => a - b)
+  const conteos = (r: { current: ReturnType<typeof useRutaDia> }) =>
+    r.current.menuEntidades.entidades.map(e => [e.label, e.n])
+  const elegir = (r: { current: ReturnType<typeof useRutaDia> }, label: string) =>
+    r.current.setEntidad(r.current.menuEntidades.entidades.find(e => e.label === label)!)
+
+  it('se combina con el tema y cada menú cuenta con el otro filtro puesto', async () => {
+    m.universo.mockResolvedValue([con(1, 'MINISTERIO A', 'Hardware'), con(2, 'MINISTERIO A', 'Ciberseguridad'), con(3, 'BANCO B', 'Hardware')])
+    const { result } = renderHook(useRutaDia)
+    await waitFor(() => expect(result.current.loading).toBe(false))
+    expect(conteos(result)).toEqual([['MINISTERIO A', 2], ['BANCO B', 1]])
+
+    act(() => elegir(result, 'MINISTERIO A'))
+    expect(ids(result)).toEqual([1, 2])
+    expect(result.current.menuTemas.total).toBe(2)
+    // Su propio menú no se recorta: permite pasar a otra entidad.
+    expect(conteos(result)).toEqual([['MINISTERIO A', 2], ['BANCO B', 1]])
+
+    act(() => result.current.setTema({ linea: 'Hardware', subtema: null }))
+    expect(ids(result)).toEqual([1])
+    expect(conteos(result)).toEqual([['BANCO B', 1], ['MINISTERIO A', 1]])
+
+    act(() => result.current.setEntidad(null))
+    expect(ids(result)).toEqual([1, 3])
+  })
+
+  it('no cuenta ocultos, y filtra también Ocultos, Otras etapas y convocatorias', async () => {
+    m.universo.mockResolvedValue([
+      con(1, 'MINISTERIO A', 'Hardware'),
+      con(2, 'MINISTERIO A', 'Hardware'),
+      con(3, 'BANCO B', 'Hardware'),
+      { ...con(4, 'MINISTERIO A', 'Hardware'), estado: 'En Evaluación' },
+      { ...con(5, 'BANCO B', 'Hardware'), estado: 'En Evaluación' },
+    ])
+    m.ocultos.mockResolvedValue(new Set([2, 3]))
+    const { result } = renderHook(useRutaDia)
+    await waitFor(() => expect(result.current.loading).toBe(false))
+    expect(conteos(result)).toEqual([['MINISTERIO A', 1]])
+    expect(result.current.otras.map(o => o.contrato.id).sort()).toEqual([4, 5])
+
+    act(() => elegir(result, 'MINISTERIO A'))
+    expect(result.current.ocultosList.map(o => o.contrato.id)).toEqual([2])
+    expect(result.current.otras.map(o => o.contrato.id)).toEqual([4])
+    expect(result.current.conteoConvocatorias).toEqual({ reconvocadas: 0, desiertoPrevio: 0 })
+    expect(m.universo).toHaveBeenCalledTimes(1)
+  })
+})
+
 describe('historial de convocatorias', () => {
   const fila = (contratoId: number, numero: number, esActual: boolean, resultado: string | null) => ({
     contrato_id: contratoId,

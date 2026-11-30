@@ -29,6 +29,7 @@ import {
   type FiltroConvocatoria,
   type ResumenConvocatorias,
 } from './convocatorias'
+import { armarMenuEntidades, cumpleEntidad, entidadDe, type Entidad } from './entidades'
 import { armarMenuTemas, cumpleTema, SIN_TEMA, temaDe, type SeleccionTema, type TemaContrato } from './temas'
 
 const SIN_CONVOCATORIAS: Map<number, ResumenConvocatorias> = new Map()
@@ -99,6 +100,7 @@ export function useRutaDia() {
   const [ahora, setAhora] = useState(() => new Date())
   const [nivel, setNivel] = useState<NivelRubro | null>(null)
   const [tema, setTema] = useState<SeleccionTema>(SIN_TEMA)
+  const [entidad, setEntidad] = useState<Entidad | null>(null)
   const [cierre, setCierre] = useState<FiltroCierre>('todos')
   const [convocatoria, setConvocatoria] = useState<FiltroConvocatoria>('todas')
   const [estadoOtras, setEstadoOtras] = useState<'por_abrir' | 'cerrados'>('cerrados')
@@ -284,6 +286,14 @@ export function useRutaDia() {
     const t = temas.get(o.contrato.id)
     return t ? cumpleTema(t, tema) : !tema.linea
   }, [temas, tema])
+  const entidades = useMemo(
+    () => new Map<number, Entidad>(raw.map(c => [c.id, entidadDe(c)])),
+    [raw],
+  )
+  const pasaEntidad = useCallback((o: Oportunidad) => {
+    const e = entidades.get(o.contrato.id)
+    return e ? cumpleEntidad(e, entidad) : !entidad
+  }, [entidades, entidad])
   const pasaConvocatoria = useCallback(
     (o: Oportunidad) => cumpleFiltroConvocatoria(convocatorias.get(o.contrato.id), filtroConvocatoria),
     [convocatorias, filtroConvocatoria],
@@ -301,18 +311,25 @@ export function useRutaDia() {
   // Cada filtro cuenta lo que mostraría con los demás filtros puestos, sin los ocultos.
   const menuTemas = useMemo(
     () => armarMenuTemas(
-      visiblesAmplios.filter(pasaConvocatoria).flatMap(o => temas.get(o.contrato.id) ?? []),
+      visiblesAmplios.filter(o => pasaConvocatoria(o) && pasaEntidad(o)).flatMap(o => temas.get(o.contrato.id) ?? []),
       tema,
     ),
-    [visiblesAmplios, pasaConvocatoria, temas, tema],
+    [visiblesAmplios, pasaConvocatoria, pasaEntidad, temas, tema],
+  )
+  const menuEntidades = useMemo(
+    () => armarMenuEntidades(
+      visiblesAmplios.filter(o => pasaConvocatoria(o) && pasaTema(o)).flatMap(o => entidades.get(o.contrato.id) ?? []),
+      entidad,
+    ),
+    [visiblesAmplios, pasaConvocatoria, pasaTema, entidades, entidad],
   )
   const conteoConvocatorias = useMemo(
-    () => contarConvocatorias(visiblesAmplios.filter(pasaTema).map(o => convocatorias.get(o.contrato.id))),
-    [visiblesAmplios, pasaTema, convocatorias],
+    () => contarConvocatorias(visiblesAmplios.filter(o => pasaTema(o) && pasaEntidad(o)).map(o => convocatorias.get(o.contrato.id))),
+    [visiblesAmplios, pasaTema, pasaEntidad, convocatorias],
   )
   const postulablesBase = useMemo(
-    () => postulablesAmplios.filter(o => pasaTema(o) && pasaConvocatoria(o)),
-    [postulablesAmplios, pasaTema, pasaConvocatoria],
+    () => postulablesAmplios.filter(o => pasaTema(o) && pasaEntidad(o) && pasaConvocatoria(o)),
+    [postulablesAmplios, pasaTema, pasaEntidad, pasaConvocatoria],
   )
   const postulablesVisibles = useMemo(
     () => postulablesBase.filter(o => !ocultos.has(o.contrato.id)),
@@ -324,8 +341,8 @@ export function useRutaDia() {
   )
   const otras = useMemo(
     () => aplicarFiltros(scored, { nivel, cierre: 'todos', estado: estadoOtras, ahora })
-      .filter(o => pasaTema(o) && pasaConvocatoria(o)),
-    [scored, nivel, estadoOtras, ahora, pasaTema, pasaConvocatoria],
+      .filter(o => pasaTema(o) && pasaEntidad(o) && pasaConvocatoria(o)),
+    [scored, nivel, estadoOtras, ahora, pasaTema, pasaEntidad, pasaConvocatoria],
   )
 
   const totalPagPost = Math.max(1, Math.ceil(postulablesVisibles.length / tamPagina))
@@ -338,7 +355,7 @@ export function useRutaDia() {
 
   const kpis = useMemo(() => resumenDiario(scored, ahora), [scored, ahora])
 
-  // Solo los del panel plegable; tema y convocatoria se ven siempre.
+  // Solo los del panel plegable; tema, entidad y convocatoria se ven siempre.
   const filtrosActivos = (nivel ? 1 : 0) + (cierre !== 'todos' ? 1 : 0)
 
   return {
@@ -360,6 +377,9 @@ export function useRutaDia() {
     tema,
     setTema,
     menuTemas,
+    entidad,
+    setEntidad,
+    menuEntidades,
     cierre,
     setCierre,
     convocatoria: filtroConvocatoria,
